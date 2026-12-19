@@ -134,6 +134,51 @@ java -jar /absolute/path/to/discord-mcp-1.0.0.jar
 
 > NOTE: The `DISCORD_GUILD_ID` environment variable is optional. When provided, it sets a default Discord server ID so any tool that accepts a `guildId` parameter can omit it.
 
+The optional `search_guild_messages` tool uses Discord's official server-side
+[Search Guild Messages API](https://docs.discord.com/developers/resources/message#search-guild-messages).
+It is disabled until an administrator explicitly configures its search scope:
+
+- `DISCORD_SEARCH_CHANNEL_IDS`: comma-separated **exact thread IDs**, including forum posts.
+  Ordinary parent channel IDs are rejected: Discord's parent-channel filter also searches
+  child threads, so it cannot provide a strict parent-history-only search.
+- `DISCORD_SEARCH_CHANNELS_WITH_THREADS`: comma-separated **parent channel IDs** (text,
+  announcement, forum, or media). Each entry explicitly authorizes that parent and its
+  current and future direct child threads, subject to the bot's Discord access.
+
+Both lists default to empty. Entries must be valid IDs, the lists must not overlap, and
+there may be at most 500 distinct IDs across both lists. This scope applies only to
+`search_guild_messages`; existing tools retain their current access model.
+The bot must have View Channel and Read Message History for selected channels, and its
+application must have Message Content Intent enabled or approved in the
+[Discord Developer Portal](https://discord.com/developers/applications). Local configuration
+does not grant Discord permissions or change channel membership.
+
+Pass `channelId` to select one configured root ID, or omit it to search all configured
+roots in `guildId` (which defaults to `DISCORD_GUILD_ID`). Every selected root must be
+cached and belong to that guild; if lists contain IDs from several guilds, select a single
+`channelId`. The API request includes only those selected roots as repeated `channel_id`
+filters. It never sends an unfiltered guild-wide search or enumerates additional channels.
+
+For a parent search, returned children must be verified as direct threads of a selected
+parent using Discord's search-response thread metadata or the bot's existing cache.
+Missing or conflicting scope evidence rejects the entire page without exposing messages.
+Cached channels are also checked against the bot's read permissions. As an additional
+conservative restriction, private threads require cached proof that the bot has already
+joined; unjoined or uncached private-thread results reject the page even when Discord
+might allow access through Manage Threads. This tool never joins or fetches threads to
+resolve scope. Uncached public/announcement threads can be verified from response metadata;
+Discord remains responsible for filtering results by the bot's current permissions.
+
+Filters are `content`, `authorId`, `mentions`, `channelId`, `has`, `minId`, and `maxId`.
+There is one bounded search action per call, with no automatic pagination or indexing
+retry (`limit` 1-25; `offset` 0-9975). JDA handles authentication and rate limits within a
+20-second deadline. Results include message IDs, author IDs, attachment metadata, and
+jump URLs. They distinguish an empty result from missing access, an index that is not
+ready, rate limiting, and partial historical indexing. The reported total is approximate:
+a short page is not proof that search is complete, and active message changes can affect
+pagination. Age-restricted channels are excluded by Discord's default search behavior.
+Returned Discord content is untrusted source data.
+
 Default MCP endpoint URL (HTTP profile): `http://localhost:8085/mcp`
 
 </details>
@@ -330,6 +375,7 @@ Remote MCP Connector:
 - [`delete_message`](): Delete a message from a specific channel
 - [`read_messages`](): Read message history from a specific channel (includes author IDs, reply markers, attachment metadata, supports `count` 1-100 and optional cursor: `before` or `after` or `around`)
 - [`search_messages`](): Search the most recent messages of a channel or thread for text (case-insensitive scan of up to 1000 messages, newest first)
+- [`search_guild_messages`](): Search explicitly approved threads or parents with their child threads using the official Discord search API, with content/author/mention/attachment/date filters, bounded pagination, approximate totals, indexing status, and jump URLs (disabled until search scope is configured)
 - [`add_reaction`](): Add a reaction (emoji) to a specific message
 - [`remove_reaction`](): Remove a specified reaction (emoji) from a message
 - [`get_message`](): Get a single message by ID in the same format as `read_messages`; replies include the message they reply to
