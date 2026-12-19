@@ -2,6 +2,7 @@ package dev.saseq.configs;
 
 import dev.saseq.services.DiscordService;
 import dev.saseq.services.MessageService;
+import dev.saseq.services.GuildMessageSearchService;
 import dev.saseq.services.UserService;
 import dev.saseq.services.ChannelService;
 import dev.saseq.services.CategoryService;
@@ -43,7 +44,8 @@ public class DiscordMcpConfig {
                                              InviteService inviteService,
                                              ChannelPermissionService channelPermissionService,
                                              EmojiService emojiService,
-                                             ForumService forumService) {
+                                             ForumService forumService,
+                                             GuildMessageSearchService guildMessageSearchService) {
         return MethodToolCallbackProvider.builder().toolObjects(
                 discordService,
                 messageService,
@@ -59,7 +61,8 @@ public class DiscordMcpConfig {
                 inviteService,
                 channelPermissionService,
                 emojiService,
-                forumService
+                forumService,
+                guildMessageSearchService
         ).build();
     }
 
